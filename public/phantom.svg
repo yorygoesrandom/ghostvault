@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 345">
+<defs>
+<radialGradient id="body" cx=".38" cy=".24" r=".78"><stop stop-color="#fff"/><stop offset=".45" stop-color="#f6f1ff"/><stop offset=".7" stop-color="#decaff"/><stop offset=".88" stop-color="#ab77ff"/><stop offset="1" stop-color="#6232c5"/></radialGradient>
+<radialGradient id="face" cx=".36" cy="0" r=".95"><stop stop-color="#47366c"/><stop offset=".62" stop-color="#190e33"/><stop offset="1" stop-color="#10091e"/></radialGradient>
+
+<linearGradient id="lock" x2=".42" y2="1"><stop stop-color="#7656ab"/><stop offset=".46" stop-color="#30204f"/><stop offset="1" stop-color="#130d2c"/></linearGradient>
+<radialGradient id="hand" cx=".4" cy=".25" r=".72"><stop stop-color="white"/><stop offset=".6" stop-color="#efe4ff"/><stop offset="1" stop-color="#bb94ff"/></radialGradient>
+<filter id="soft" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="6"/></filter>
+<path id="star" d="M0-16Q1-1 12 0Q1 1 0 16Q-1 1-12 0Q-1-1 0-16Z"/>
+<mask id="fade"><rect width="480" height="345" fill="white"/><path fill="black" d="M90 190h50v11H90zm0 23h66v17H90zm0 26h45v10H90zm0 20h72v11H90zm0 18h101v15H90z"/></mask></defs>
+<g fill="none" stroke="#bf94ff" opacity=".24"><ellipse cx="240" cy="320" rx="96" ry="9"/><ellipse cx="240" cy="320" rx="137" ry="16" opacity=".5"/><ellipse cx="240" cy="170" rx="213" ry="64" transform="rotate(-20 240 170)" stroke-dasharray="3 7"/></g>
+<ellipse cx="240" cy="320" rx="76" ry="5" fill="#995eff" opacity=".41" filter="url(#soft)"/>
+<g fill="#d2aaff"><use href="#star" transform="translate(101 91) scale(1.2)"/><use href="#star" transform="translate(372 65) scale(.84)"/><use href="#star" transform="translate(389 213)"/><use href="#star" transform="translate(75 235) scale(.6)"/><use href="#star" transform="translate(149 34) scale(.4)"/><circle cx="58" cy="142" r="3"/><circle cx="325" cy="25" r="2"/><circle cx="410" cy="153" r="2"/><circle cx="338" cy="273" r="3"/><circle cx="120" cy="282" r="2"/></g>
+<g transform="rotate(-8 240 160)">
+<g fill="#ca9aff"><rect x="87" y="193" width="40" height="7" rx="3"/><rect x="101" y="218" width="34" height="9" rx="4"/><rect x="69" y="218" width="19" height="9" rx="4" opacity=".5"/><rect x="83" y="261" width="43" height="6" rx="3"/></g><path mask="url(#fade)" fill="url(#body)" stroke="#dcc3ff" stroke-width="2" d="M141 130C143-15 342-15 342 132Q343 211 367 241C385 270 354 290 323 268Q302 251 287 274C269 307 231 306 212 279Q198 258 175 275C145 298 88 287 112 249Q139 211 141 130Z"/>
+<path fill="none" stroke="white" stroke-linecap="round" stroke-width="6" opacity=".8" d="M166 84Q184 50 221 46"/>
+<rect x="175" y="79" width="151" height="94" rx="47" fill="#9673c2" opacity=".45"/>
+<rect x="175" y="83" width="151" height="92" rx="46" fill="url(#face)" stroke="#f3eaff" stroke-width="2"/>
+<g fill="#dfbdff"><g id="eyes"><rect x="211" y="110" width="15" height="30" rx="8"/><path d="M273 128q11-16 23 0" fill="none" stroke="#dfbdff" stroke-width="8" stroke-linecap="round"/></g><use href="#eyes" filter="url(#soft)" opacity=".55"/></g>
+<path d="M243 139q8 10 16 0" stroke="#dabeff" stroke-width="4" stroke-linecap="round" fill="none"/>
+<path d="M195 105q9-12 29-13" fill="none" stroke="white" stroke-width="4" opacity=".24" stroke-linecap="round"/>
+<g transform="rotate(-10 249 228)">
+<rect x="236" y="164" width="26" height="16" rx="6" fill="#674197" stroke="#e3cbff" stroke-width="2"/>
+<circle cx="249" cy="231" r="56" fill="url(#lock)" stroke="#f0ddff" stroke-width="3"/>
+<circle cx="249" cy="231" r="43" fill="#140e2b" stroke="#7957ad" stroke-width="4"/>
+<g stroke-linecap="round" fill="none" stroke="#dbacff">
+<circle cx="249" cy="231" r="43" stroke-width="6" stroke-dasharray="194 77" transform="rotate(-90 249 231)"/>
+<path d="M249 204v27l17 10" stroke-width="7"/></g>
+<circle cx="249" cy="231" r="6" fill="#fff"/>
+</g>
+<g fill="url(#hand)"><ellipse cx="186" cy="228" rx="31" ry="21" transform="rotate(39 186 228)"/><ellipse cx="309" cy="203" rx="28" ry="20" transform="rotate(-48 309 203)"/></g>
+</g></svg>
