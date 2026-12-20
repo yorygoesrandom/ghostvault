@@ -1,8 +1,11 @@
+import { Mascot, Atmosphere } from "./Mascot";
 import { useLayoutEffect, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   LockKeyhole,
   Ghost,
+  Download,
+  LoaderCircle,
   ArrowRight,
   FolderOpen,
   CircleHelp,
@@ -51,6 +54,41 @@ type Meta = {
   revision: number;
 };
 function App() {
+  const [covered, cover] = useState(false);
+  const qr = useRef<SVGSVGElement>(null);
+  function downloadQr() {
+    if (!qr.current) return;
+    const svg = qr.current.cloneNode(true) as SVGSVGElement;
+    svg.setAttribute("width", "768");
+    svg.setAttribute("height", "768");
+    const card = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    card.setAttribute("viewBox", "0 0 768 864");
+    card.setAttribute("width", "768");
+    card.setAttribute("height", "864");
+    const bar = document.createElementNS(card.namespaceURI, "rect");
+    bar.setAttribute("width", "768");
+    bar.setAttribute("height", "864");
+    bar.setAttribute("fill", "#0c0f12");
+    const label = document.createElementNS(card.namespaceURI, "text");
+    label.setAttribute("x", "384");
+    label.setAttribute("y", "830");
+    label.setAttribute("text-anchor", "middle");
+    label.setAttribute("font-family", "sans-serif");
+    label.setAttribute("font-size", "40");
+    label.setAttribute("fill", ghost ? "#cca4ff" : "#72fda7");
+    label.textContent = ghost
+      ? "GhostVault · Ghost Mode"
+      : "GhostVault · Vault Mode";
+    card.append(bar, svg, label);
+    const file = new Blob([new XMLSerializer().serializeToString(card)], {
+      type: "image/svg+xml",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = "ghostvault-qr.svg";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
   const help = useRef<HTMLDialogElement>(null);
   const [wide, expand] = useState(false);
   const [page, set] = useState(slug ? "loading" : "new");
@@ -183,6 +221,7 @@ function App() {
         setSaved(msg);
         A("Changes saved");
       }
+      cover(false);
       P("");
       S(false);
     } catch (e) {
@@ -199,6 +238,7 @@ function App() {
   }
   return (
     <>
+      <Atmosphere />
       <header>
         <nav className="flex items-center justify-between mx-auto">
           <a href="/" className="brand flex items-center">
@@ -275,17 +315,13 @@ function App() {
       </header>
       <main>
         <section>
-          <img
-            className="keeper"
-            key={logo}
-            src={ghost ? "/phantom.svg" : "/keeper.svg"}
-            alt={
-              ghost
-                ? "Winking ghost fading away with a glowing timer"
-                : "Ghost hugging a padlock"
-            }
+          <Mascot
+            ghost={ghost}
+            covered={covered && !busy && (fresh || locked)}
+            success={share || notice === "Changes saved"}
+            burned={page === "read" && !!meta?.burn}
           />
-          <div>
+          <div key={logo} className="intro">
             <h1>
               {ghost ? "Private messages." : "Private notes."}
               <br />
@@ -301,6 +337,8 @@ function App() {
           </div>
         </section>
         <form
+          className={share ? "success" : undefined}
+          aria-busy={busy}
           onSubmit={(e) => {
             e.preventDefault();
             if (page === "open") {
@@ -311,7 +349,12 @@ function App() {
           <fieldset disabled={busy} className="grid gap-5 min-w-0">
             {!fresh && (
               <div>
-                <h2>
+                {share && (
+                  <div className="seal">
+                    <Check />
+                  </div>
+                )}
+                <h2 aria-live="polite">
                   {page === "open"
                     ? "Open a note"
                     : share
@@ -429,6 +472,8 @@ function App() {
                 <div className="input">
                   <LockKeyhole />
                   <input
+                    onFocus={() => cover(true)}
+                    onBlur={() => cover(false)}
                     autoComplete={fresh ? "new-password" : "current-password"}
                     required
                     minLength={fresh ? 12 : 1}
@@ -507,12 +552,19 @@ function App() {
                 </div>
                 {share && (
                   <>
-                    <QRCodeSVG
-                      className="mx-auto rounded-lg"
-                      value={prefix + id}
-                      marginSize={3}
-                      size={168}
-                    />
+                    <div className="qr">
+                      <QRCodeSVG
+                        ref={qr}
+                        className="mx-auto rounded-lg"
+                        value={prefix + id}
+                        marginSize={4}
+                        size={168}
+                      />
+                      <button type="button" onClick={downloadQr}>
+                        <Download />
+                        Download QR code
+                      </button>
+                    </div>
                     {["localhost", "127.0.0.1"].includes(location.hostname) && (
                       <p>Local link only. Other devices cannot open it yet.</p>
                     )}
@@ -532,20 +584,29 @@ function App() {
             )}
             {(fresh || locked || edit || page === "open") && (
               <button className="primary">
-                {busy
-                  ? "Working…"
-                  : fresh
-                    ? ghost
-                      ? "Create ghost message"
-                      : "Encrypt & save"
-                    : locked
-                      ? meta?.burn
-                        ? "Unlock & burn"
-                        : "Unlock note"
-                      : edit
-                        ? "Save changes"
-                        : "Open note"}
-                <ArrowRight />
+                {busy ? (
+                  <>
+                    <LoaderCircle className="spin" />
+                    {fresh || edit ? "Encrypting…" : "Unlocking…"}
+                  </>
+                ) : fresh ? (
+                  ghost ? (
+                    "Create ghost message"
+                  ) : (
+                    "Encrypt & save"
+                  )
+                ) : locked ? (
+                  meta?.burn ? (
+                    "Unlock & burn"
+                  ) : (
+                    "Unlock note"
+                  )
+                ) : edit ? (
+                  "Save changes"
+                ) : (
+                  "Open note"
+                )}
+                {!busy && <ArrowRight />}
               </button>
             )}
             {(edit || page === "read") && (

@@ -1,36 +1,104 @@
+<p align="center">
+  <img src="public/keeper.svg" width="32%" alt="Vault ghost holding a padlock">
+  <img src="public/phantom.svg" width="32%" alt="Ghost Mode mascot holding a timer">
+</p>
+
 # GhostVault
 
-## Start locally
+An account-free web app for encrypted notes and disappearing messages. Keep a note you can edit later or send a message that expires after its first unlock.
 
-1. Use Node 24. Open two PowerShell terminals in D:\4TH YR\GHOSTVAULT.
-2. On a fresh copy, run `npm.cmd ci` once to restore packages from package-lock.json. This workspace already has them.
-3. Run `npm.cmd run api` in terminal one. Express opens port 3100 and Drizzle initializes Neon when DATABASE_URL is set. Otherwise it creates a local PGlite database under .local. Keep that directory private and preserve it between runs.
-4. Run `npm.cmd run dev` in terminal two. Open http://localhost:5173. Vite serves React and forwards API calls to Express. Keep both terminals running. Ctrl+C stops each process.
-5. Try a Vault with a unique passphrase. Bookmark the result, reopen it, unlock, edit, save, and refresh. Lost passwords cannot be reset.
-6. Try Ghost with burn enabled. Opening the link shows a password prompt. The first authenticated retrieval deletes the row even if the connection drops before display. Refresh to verify. Recipients can still copy the message.
-7. Run `npm.cmd test` for isolated API tests in a temporary in-memory database. No running servers or Neon credentials are required. Run `npm.cmd run build` for type checks and a frontend build.
+**[Open GhostVault](https://ghostvault-secure.vercel.app)** · [Run locally](#run-locally) · [Privacy and limits](#privacy-and-limits)
 
-## Follow a note through the code
+## Choose a mode
 
-- main.tsx manages the editor, countdown, links and QR. The QR contains only the link. Share passwords separately. Localhost links work on this machine only.
-- crypto.ts uses Web Crypto PBKDF2-SHA256 with a fresh salt and 600,000 iterations to derive separate AES-GCM and access key material. The note ID is authenticated with the ciphertext. Each save uses a fresh IV.
-- app.ts receives ciphertext and an access token. It stores a hash of the token. URL names, expiration, burn flags and approximate lengths are visible. Use random URLs and unique, strong passphrases. Keep tokens out of logs.
-- Expired notes are blocked by SQL immediately. The running API schedules removal at the next expiration and catches up on startup. Deletion does not erase backups or copies.
+| | Vault Mode | Ghost Mode |
+| --- | --- | --- |
+| Best for | Notes you want to revisit | Time-sensitive messages |
+| Editing | Anyone with the link and password can edit | Read-only after creation |
+| Expiration | No automatic expiration | 5 minutes, 1 hour, 1 day or 7 days |
+| Burn after reading | Unavailable | On by default, optional |
+| Theme | Mint green with a padlock | Purple with a timer |
 
-## Local safeguards
+1. Write up to 20,000 characters. Choose a custom URL or let GhostVault generate one.
+2. Set a unique passphrase of at least 12 characters and save. Your browser encrypts the text before it leaves your device.
+3. Bookmark the link or share it using the copy button or downloadable SVG QR code. Send the password separately.
 
-- Each API process limits a source IP to 100 requests per minute, 10 creation attempts per 10 minutes and 8 failed unlock or update requests per 15 minutes. The local Vite proxy shares a loopback address. Counters reset on restart.
-- Keep request bodies out of logs. API responses disable caching. Vite permits inline development scripts for React refresh. Preview uses the stricter policy in headers.ts.
-- Unsaved edits trigger a browser warning where supported. No draft is stored on disk by the app.
+**Keep both the URL and the password.** GhostVault has no account history or password reset.
 
-## Vercel preparation
+## Interactive dashboard
 
-1. Run `npm.cmd test` and `npm.cmd run build`. The tests simulate two production instances using in-memory PostgreSQL. They never use your Neon connection.
-2. After approving publication, use the repository root, Vite preset, Node 24 and Singapore (sin1). Review the settings before the first deploy. Connecting Git can enable automatic deployments on future pushes.
-3. In Vercel's Production environment only, add DATABASE_URL from your private Neon .env and two distinct random secrets called CRON_SECRET and RATE_LIMIT_SECRET. For each secret, use a password manager to generate 64 random hexadecimal characters. Never prefix these with VITE_ or commit them. Preview APIs without secrets intentionally return 503. Use a separate database for previews.
-4. The function in api/[id].ts handles /api/<name>. The frontend rewrite covers single-segment note names. On first API initialization Drizzle creates any missing notes table, expiration index and request_limits table. Local records do not migrate.
-5. Production uses Neon for atomic shared counters based on keyed hashes of the client address. The proxy setting assumes a direct Vercel deployment. Avoid additional proxies without reviewing it. Counter updates consume database resources including on rejected requests. Monitor Neon and Vercel usage.
-6. The production cron requests /api/cron.cleanup daily at 18:00 UTC (02:00 the next day in the Philippines, within that hour on Hobby). It removes expired rows and stale counters. SQL blocks expired notes immediately even if cleanup is delayed. Check cron logs for failures.
-7. After deployment, verify a direct note link and refresh, encrypted create and unlock, one-time reading, and the scheduled job. Check production headers. Never log note bodies, tokens, or environment values.
+- The ghost follows the pointer, covers its eyes when the password field has focus, and hugs its padlock after a Vault save.
+- Switching modes slides the selector and changes the mascot, colors, and background lighting. The interface respects reduced-motion preferences.
+- The fullscreen editor includes a character count and warns about unsaved changes where the browser supports it.
+- A checkmark confirms a successful save. The sharing screen includes a branded QR download, and Ghost messages show a live countdown.
 
-Until then, keep running locally. No paid add-ons are required by this configuration. This project has not had an independent security audit.
+## Run locally
+
+Use Node.js 24 and npm. From the repository root, install the locked dependencies and start Express.
+
+```sh
+npm ci
+npm run api
+```
+
+In a second terminal, start the React frontend.
+
+```sh
+npm run dev
+```
+
+Open [localhost:5173](http://localhost:5173). Vite forwards API requests to Express on port 3100. Keep both terminals open. In Windows PowerShell, use `npm.cmd` if script execution is restricted.
+
+**Local database** — Leave `DATABASE_URL` unset to use PGlite. Data persists in the private `.local/` directory. Links and QR codes pointing to localhost work only on the same device.
+
+**Neon** — To use a separate development database, put its connection string in `.env` as `DATABASE_URL="..."` and restart the API. Drizzle initializes the schema automatically. Switching databases does not migrate existing notes.
+
+## Tests and build
+
+| Command | What it checks |
+| --- | --- |
+| `npm test` | Encryption round trips, concurrent unlocks, stale edits, expiration, validation, headers, shared rate limits and authenticated cleanup |
+| `npm run build` | TypeScript checks and the Vite production build in `dist/` |
+
+The tests start temporary servers with in-memory PostgreSQL. They need no running app or Neon credentials. To check the UI manually, switch modes, focus the password field, save a dummy note, and reopen the link in a private window.
+
+## Privacy and limits
+
+- **Encryption.** [Web Crypto code](crypto.ts) uses PBKDF2-SHA-256 with a fresh salt and 600,000 iterations to derive an AES-256-GCM key and a separate access token. Each save uses a fresh IV and authenticates the note ID.
+- **Server visibility.** The API receives encrypted text and an access token, then stores a hash of that token. URL names, expiration times, burn settings and approximate message sizes remain visible. Keep private details out of custom URLs and request logs.
+- **Burn after reading.** Opening the link shows a password prompt. The first successful retrieval deletes the server copy, even if the connection drops before display. Recipients can still copy the text. Deletion cannot erase screenshots or backups.
+- **Expiration.** Database queries block expired notes immediately. The local API schedules deletion at the next expiration and catches up on startup. Production removes expired rows in a daily job.
+- **Rate limits.** Per source IP, the API allows 100 requests per minute, 10 creation attempts per 10 minutes and 8 failed unlock or update attempts per 15 minutes. Local counters reset on restart. The Vite proxy shares a loopback address.
+
+GhostVault is a solo portfolio project and has not received an independent security audit.
+
+## Project structure
+
+| Files | Role |
+| --- | --- |
+| [main.tsx](main.tsx), [Mascot.tsx](Mascot.tsx), [style.css](style.css) | React, TypeScript, Tailwind CSS, interactive SVG and QR sharing |
+| [app.ts](app.ts), [headers.ts](headers.ts) | Express routes, Drizzle queries, rate limits and security headers |
+| [server.ts](server.ts), [local-db.ts](local-db.ts) | Local Node.js server and PGlite |
+| [api/[id].ts](api/%5Bid%5D.ts), [vercel.json](vercel.json) | Vercel function, routing, region, headers and scheduled cleanup |
+
+## Vercel deployment
+
+Use the repository root, Vite preset and Node.js 24. The configuration targets Singapore (`sin1`). Review automatic deployments before pushing to a connected branch.
+
+Set the following server-only variables in Vercel's Production environment. Never commit their values or prefix them with `VITE_`.
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Neon PostgreSQL connection string |
+| `CRON_SECRET` | Random secret for scheduled cleanup |
+| `RATE_LIMIT_SECRET` | A different random secret for hashing client addresses |
+
+Generate each secret independently using a password manager, with 64 random hexadecimal characters each. Preview APIs without these settings return HTTP 503. Use a separate database and secrets for previews.
+
+Production instances share counters in Neon. The client address configuration assumes direct Vercel hosting. Review it before adding another proxy, and monitor database usage because rejected requests can also consume resources.
+
+Vercel schedules `/api/cron.cleanup` daily at 18:00 UTC (02:00 the following day in the Philippines). Check execution logs for failures. After deploying, verify direct links, page refreshes, encrypted saves, one-time reads and production headers.
+
+---
+
+Designed and built by [@yorygoesrandom](https://github.com/yorygoesrandom).
