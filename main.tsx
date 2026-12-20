@@ -34,6 +34,12 @@ async function api(id: string, method = "GET", data?: object) {
   });
   if (!r.headers.get("content-type")?.includes("application/json"))
     throw Error("Check that the API is running.");
+  if (r.status === 429) {
+    const seconds = Number(r.headers.get("Retry-After")) || 60;
+    throw Error(
+      "Too many attempts. Try again in " + Math.ceil(seconds / 60) + " min.",
+    );
+  }
   const out = await r.json();
   if (!r.ok) throw Error(out.error);
   return out;
@@ -102,6 +108,17 @@ function App() {
     locked = page === "locked",
     share = page === "share",
     edit = page === "edit";
+  const [saved, setSaved] = useState("");
+  const dirty = (fresh || edit) && msg !== saved;
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const seconds = Math.max(0, Math.ceil((Number(meta?.expires) - now) / 1000));
   useEffect(() => {
     if (notice) {
@@ -126,6 +143,8 @@ function App() {
     A("");
     try {
       if (!crypto.subtle) throw Error("Open GhostVault on localhost or HTTPS.");
+      if ((fresh || edit) && !msg.trim())
+        throw Error("Write something before saving.");
       if (fresh) {
         const name = id || crypto.randomUUID().replaceAll("-", "").slice(0, 20);
         const salt = random(16),
@@ -146,7 +165,11 @@ function App() {
       } else if (locked && meta) {
         const k = await derive(pw, meta.salt);
         const data = await api(id, "POST", { read: true, token: k.token });
-        N(await unseal(k.key, id, data));
+        const plaintext = await unseal(k.key, id, data);
+        if (meta.expires && Date.now() >= Number(meta.expires))
+          throw Error("This message has expired.");
+        N(plaintext);
+        if (!ghost) setSaved(plaintext);
         M({ ...meta, revision: data.revision });
         K(k);
         set(ghost ? "read" : "edit");
@@ -157,12 +180,19 @@ function App() {
           ...(await seal(keys.key, id, msg)),
         });
         M({ ...meta, revision: result.revision });
+        setSaved(msg);
         A("Changes saved");
       }
       P("");
       S(false);
     } catch (e) {
-      E(e instanceof Error ? e.message : "Please try again.");
+      E(
+        e instanceof TypeError
+          ? "Could not reach GhostVault. Check your connection."
+          : e instanceof Error
+            ? e.message
+            : "Please try again.",
+      );
     } finally {
       W(false);
     }
@@ -173,9 +203,24 @@ function App() {
         <nav className="flex items-center justify-between mx-auto">
           <a href="/" className="brand flex items-center">
             <svg viewBox="0 0 40 44" aria-hidden="true">
-              <path fill="currentColor" d="M2 40V20a18 18 0 0 1 36 0v20q0 4-5 1l-5-4-6 5q-2 2-4 0l-6-5-6 4q-4 3-4-1Z" />
-              <rect x="7" y="12" rx="9" width="26" height="17" fill="var(--page)" />
-              <path stroke="currentColor" strokeLinecap="round" strokeWidth="3.6" d="M15 19v4m10-4v4" />
+              <path
+                fill="currentColor"
+                d="M2 40V20a18 18 0 0 1 36 0v20q0 4-5 1l-5-4-6 5q-2 2-4 0l-6-5-6 4q-4 3-4-1Z"
+              />
+              <rect
+                x="7"
+                y="12"
+                rx="9"
+                width="26"
+                height="17"
+                fill="var(--page)"
+              />
+              <path
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeWidth="3.6"
+                d="M15 19v4m10-4v4"
+              />
             </svg>
             Ghost<span>Vault</span>
           </a>
@@ -194,6 +239,19 @@ function App() {
               onClick={(e) => {
                 if (fresh) {
                   e.preventDefault();
+                  if (
+                    busy ||
+                    (dirty &&
+                      !window.confirm(
+                        "Discard this unsaved note and open another?",
+                      ))
+                  )
+                    return;
+                  N("");
+                  P("");
+                  S(false);
+                  G(false);
+                  expand(false);
                   set("open");
                   I("");
                   E("");
@@ -323,6 +381,8 @@ function App() {
                 </div>
                 <div className="paper">
                   <textarea
+                    autoComplete="off"
+                    spellCheck={false}
                     id="message"
                     aria-label="Note"
                     maxLength={20000}
@@ -515,7 +575,11 @@ function App() {
           </span>
           <small className="credit">
             Designed &amp; built by{" "}
-            <a href="https://github.com/yorygoesrandom" target="_blank" rel="noopener noreferrer">
+            <a
+              href="https://github.com/yorygoesrandom"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               @yorygoesrandom
             </a>
           </small>
