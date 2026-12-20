@@ -29,7 +29,10 @@ An account-free web app for encrypted notes and disappearing messages. Keep a no
 
 - The ghost follows the pointer, covers its eyes when the password field has focus, and hugs its padlock after a Vault save.
 - Switching modes slides the selector and changes the mascot, colors, and background lighting. The interface respects reduced-motion preferences.
-- The fullscreen editor includes a character count and warns about unsaved changes where the browser supports it.
+- Generate a 16–64 character password in the browser. Save it in a password manager before encrypting. The meter checks length and repetition only.
+- The editor includes word and character counts, adjustable text size, Markdown preview, copy, clear and plaintext download. Preview ignores raw HTML and does not load external images. Exported text and clipboard copies are outside the vault.
+- Open vaults lock after five idle minutes by default. Choose 1, 5, 10, 15 or 30 minutes, or select **Lock now**. Unsaved edits are encrypted in memory until you unlock again. Closing or refreshing the tab loses those edits. Save changes to keep them. This lock applies only to editable vaults.
+- Watch the mascot doze off after 45 seconds of inactivity, wake on interaction, or shake after an incorrect password. Try tapping it five times.
 - A checkmark confirms a successful save. The sharing screen includes a branded QR download, and Ghost messages show a live countdown.
 
 ## Run locally

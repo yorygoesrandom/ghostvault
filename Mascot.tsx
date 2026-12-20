@@ -1,15 +1,35 @@
-import { memo, useEffect, useRef } from "react";
+import { useIdle } from "./tools";
+import { memo, useEffect, useRef, useState } from "react";
 export const Mascot = memo(function Mascot({
   ghost,
   covered,
   success,
   burned,
+  failure,
 }: {
   ghost: boolean;
   covered: boolean;
   success: boolean;
   burned: boolean;
+  failure: number;
 }) {
+  const [sleep, nap] = useState(false);
+  const [party, celebrate] = useState(false);
+  const taps = useRef(0);
+  useIdle(45000, !sleep && !covered && !success && !burned, () => nap(true));
+  useEffect(() => {
+    if (!sleep) return;
+    const wake = () => nap(false);
+    const events = ["pointerdown", "keydown", "input", "pointermove", "wheel"];
+    events.forEach((e) => window.addEventListener(e, wake));
+    return () => events.forEach((e) => window.removeEventListener(e, wake));
+  }, [sleep]);
+  useEffect(() => {
+    if (party) {
+      const t = setTimeout(() => celebrate(false), 1300);
+      return () => clearTimeout(t);
+    }
+  }, [party]);
   const artRef = useRef<SVGSVGElement>(null);
   useEffect(() => {
     const svg = artRef.current!;
@@ -36,9 +56,23 @@ export const Mascot = memo(function Mascot({
       document.removeEventListener("pointerleave", reset);
     };
   }, []);
+  useEffect(() => {
+    if (failure && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      artRef.current?.animate(
+        [0, -10, 9, -6, 5, 0].map((x) => ({
+          transform: "translateX(" + x + "px)",
+        })),
+        { duration: 440 },
+      );
+  }, [failure]);
   return (
     <div
       className="keeper"
+      data-sleep={sleep && !covered && !success && !burned}
+      data-party={party}
+      onClick={() => {
+        if (++taps.current % 5 === 0) celebrate(true);
+      }}
       data-pose={
         burned ? "burned" : success ? "cheer" : covered ? "shy" : "idle"
       }
@@ -324,7 +358,7 @@ export const Mascot = memo(function Mascot({
         </g>
       </svg>
 
-      {(success || burned) && (
+      {(success || burned || party) && (
         <div className="sparkles" aria-hidden="true">
           {Array.from({ length: 16 }, (_, i) => (
             <i key={i} style={{ rotate: i * 22.5 + "deg" }} />

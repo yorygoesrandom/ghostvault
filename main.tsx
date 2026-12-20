@@ -1,3 +1,4 @@
+import { Editor, Generator, useIdle } from "./tools";
 import { Mascot, Atmosphere } from "./Mascot";
 import { useLayoutEffect, useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -32,6 +33,7 @@ const prefix = location.origin + "/";
 async function api(id: string, method = "GET", data?: object) {
   const r = await fetch("/api/" + encodeURIComponent(id), {
     method,
+    signal: AbortSignal.timeout(30000),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
@@ -147,7 +149,37 @@ function App() {
     share = page === "share",
     edit = page === "edit";
   const [saved, setSaved] = useState("");
-  const dirty = (fresh || edit) && msg !== saved;
+  const [draft, keep] = useState<Awaited<ReturnType<typeof seal>>>();
+  const [minutes, interval] = useState(5);
+  const [failure, shake] = useState(0);
+  const generated = useRef(false);
+  const dirty =
+    !!draft || page === "locking" || ((fresh || edit) && msg !== saved);
+  const locking = useRef(false);
+  async function lockVault() {
+    if (!edit || !keys || busy || locking.current) return;
+    locking.current = true;
+    expand(false);
+    help.current?.close();
+    A("");
+    E("");
+    P("");
+    S(false);
+    set("locking");
+    try {
+      if (dirty) keep(await seal(keys.key, id + "#draft", msg));
+      N("");
+      setSaved("");
+      K(undefined);
+      set("locked");
+    } catch {
+      E("Could not protect this draft. Save your edits and lock again.");
+      set("edit");
+    } finally {
+      locking.current = false;
+    }
+  }
+  useIdle(minutes * 60000, edit && !busy, lockVault);
   useEffect(() => {
     if (!dirty) return;
     function warn(e: BeforeUnloadEvent) {
@@ -171,10 +203,14 @@ function App() {
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, []);
-  const score = Math.min(
-    4,
-    Math.floor(pw.length / 6) + (new Set(pw).size >= 10 ? 1 : 0),
-  );
+  const score =
+    pw.length < 12 || new Set(pw).size < 6 || /(.)\1{5,}/.test(pw)
+      ? 1
+      : pw.length < 16
+        ? 2
+        : pw.length < 20
+          ? 3
+          : 4;
   async function submit() {
     W(true);
     E("");
@@ -184,6 +220,13 @@ function App() {
       if ((fresh || edit) && !msg.trim())
         throw Error("Write something before saving.");
       if (fresh) {
+        if (
+          generated.current &&
+          !confirm(
+            "Have you saved the generated password? You will need it to unlock this note.",
+          )
+        )
+          return;
         const name = id || crypto.randomUUID().replaceAll("-", "").slice(0, 20);
         const salt = random(16),
           k = await derive(pw, salt);
@@ -206,9 +249,18 @@ function App() {
         const plaintext = await unseal(k.key, id, data);
         if (meta.expires && Date.now() >= Number(meta.expires))
           throw Error("This message has expired.");
-        N(plaintext);
+        if (draft) {
+          const restored = await unseal(k.key, id + "#draft", draft);
+          N(restored);
+          keep(undefined);
+          if (meta.revision !== data.revision)
+            E(
+              "This vault changed while locked. Copy your draft before reopening the newer version.",
+            );
+          else A("Unsaved draft restored");
+        } else N(plaintext);
         if (!ghost) setSaved(plaintext);
-        M({ ...meta, revision: data.revision });
+        if (!draft) M({ ...meta, revision: data.revision });
         K(k);
         set(ghost ? "read" : "edit");
       } else if (edit && keys && meta) {
@@ -225,6 +277,12 @@ function App() {
       P("");
       S(false);
     } catch (e) {
+      if (
+        locked &&
+        e instanceof Error &&
+        e.message.startsWith("Incorrect password")
+      )
+        shake((n) => n + 1);
       E(
         e instanceof TypeError
           ? "Could not reach GhostVault. Check your connection."
@@ -316,6 +374,7 @@ function App() {
       <main>
         <section>
           <Mascot
+            failure={failure}
             ghost={ghost}
             covered={covered && !busy && (fresh || locked)}
             success={share || notice === "Changes saved"}
@@ -365,9 +424,11 @@ function App() {
                           ? "Your vault"
                           : page === "read"
                             ? "Ghost message"
-                            : page === "loading"
-                              ? "Loading…"
-                              : "Note unavailable"}
+                            : page === "locking"
+                              ? "Locking…"
+                              : page === "loading"
+                                ? "Loading…"
+                                : "Note unavailable"}
                 </h2>
                 <p>
                   {share
@@ -401,6 +462,33 @@ function App() {
                 ))}
               </div>
             )}
+            {locked && draft && (
+              <p role="note">
+                Unsaved edits are encrypted in this tab. Unlock to restore them
+                before closing or refreshing.
+              </p>
+            )}
+            {edit && (
+              <div className="lockBar">
+                <label>
+                  Auto-lock{" "}
+                  <select
+                    value={minutes}
+                    onChange={(e) => interval(+e.target.value)}
+                  >
+                    {[1, 5, 10, 15, 30].map((n) => (
+                      <option key={n} value={n}>
+                        {n} min
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" onClick={lockVault}>
+                  <LockKeyhole />
+                  Lock now
+                </button>
+              </div>
+            )}
             {meta?.expires && page !== "missing" && (
               <span className="flex items-center gap-2">
                 <Clock3 />
@@ -422,28 +510,15 @@ function App() {
                     {wide ? <Minimize2 /> : <Maximize2 />}
                   </button>
                 </div>
-                <div className="paper">
-                  <textarea
-                    autoComplete="off"
-                    spellCheck={false}
-                    id="message"
-                    aria-label="Note"
-                    maxLength={20000}
-                    required
-                    readOnly={page === "read"}
-                    value={msg}
-                    placeholder={
-                      ghost
-                        ? "Write a disappearing message…"
-                        : "Write something private…"
-                    }
-                    onChange={(e) => {
-                      N(e.target.value);
-                      A("");
-                    }}
-                  />
-                  <small>{msg.length.toLocaleString()} / 20,000</small>
-                </div>
+                <Editor
+                  text={msg}
+                  readonly={page === "read"}
+                  ghost={ghost}
+                  change={(text) => {
+                    N(text);
+                    A("");
+                  }}
+                />
               </div>
             )}
             {(fresh || page === "open") && (
@@ -482,7 +557,10 @@ function App() {
                       fresh ? "At least 12 characters" : "Enter password"
                     }
                     value={pw}
-                    onChange={(e) => P(e.target.value)}
+                    onChange={(e) => {
+                      generated.current = false;
+                      P(e.target.value);
+                    }}
                   />
                   <button
                     type="button"
@@ -500,11 +578,25 @@ function App() {
                     {pw.length < 12
                       ? 12 - pw.length + " more characters"
                       : score === 4
-                        ? "Long passphrase"
-                        : "Try a longer phrase"}
+                        ? "Long password"
+                        : score === 1
+                          ? "Avoid repetition"
+                          : score === 2
+                            ? "Try 16+ characters"
+                            : "Good length"}
                   </div>
                 )}
               </label>
+            )}
+            {fresh && (
+              <Generator
+                value={pw}
+                change={(value) => {
+                  generated.current = true;
+                  P(value);
+                  S(false);
+                }}
+              />
             )}
             {fresh && ghost && (
               <div className="settings flex flex-wrap gap-4 justify-between items-center">
@@ -635,14 +727,7 @@ function App() {
             Client-side encryption
           </span>
           <small className="credit">
-            Designed &amp; built by{" "}
-            <a
-              href="https://github.com/yorygoesrandom"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              @yorygoesrandom
-            </a>
+            Crafted by <strong>Yory</strong>
           </small>
           <button onClick={() => help.current?.showModal()}>
             Privacy & FAQ

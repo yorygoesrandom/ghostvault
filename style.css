@@ -412,13 +412,9 @@ footer button {
   color: var(--caption);
   font-size: 12px;
 }
-.credit a {
+.credit strong {
   color: var(--accent);
   font-weight: 700;
-}
-.credit a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 @media (max-width: 700px) {
   footer > div {
@@ -969,5 +965,172 @@ details p {
   }
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+.generator {
+  margin-top: -9px;
+}
+.generator summary,
+.writingTools,
+.generatorRow,
+.lockBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.generator summary {
+  width: fit-content;
+  color: var(--accent);
+  font-weight: 700;
+  list-style: none;
+}
+.generator summary::after {
+  content: "+";
+}
+.generator[open] summary::after {
+  content: "−";
+}
+.generator p {
+  font-size: 12px;
+}
+.generatorRow,
+.lockBar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+}
+.generatorRow select,
+.lockBar select {
+  padding: 5px 7px;
+}
+.generatorRow button,
+.lockBar button {
+  color: var(--accent);
+  padding: 6px 0;
+}
+.writingTools {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 4px 9px;
+  gap: 2px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.writingTools button {
+  padding: 7px;
+  gap: 5px;
+  border-radius: 7px;
+}
+.writingTools button:first-child {
+  margin-right: auto;
+}
+.writingTools button:hover,
+.writingTools button[aria-pressed="true"] {
+  background: var(--control);
+  color: var(--accent);
+}
+.writingTools .lucide,
+.generator .lucide {
+  width: 16px;
+  height: 16px;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.paper small {
+  padding: 2px 16px 8px;
+}
+.rendered {
+  overflow: auto;
+  height: clamp(115px, 17vh, 210px);
+  padding: 16px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  color: var(--text);
+}
+.expanded .rendered {
+  flex: 1;
+}
+.expanded .paper {
+  min-height: 0;
+}
+.rendered :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--text);
+  font-size: 1.25em;
+  letter-spacing: normal;
+  font-weight: 800;
+  margin: 0 0 0.4em;
+  padding: 0;
+}
+.rendered h1 {
+  font-size: 1.55em;
+}
+.rendered p {
+  font: inherit;
+  color: inherit;
+  margin: 0 0 0.55em;
+}
+.rendered ul,
+.rendered ol {
+  list-style: disc;
+  padding-left: 1.5em;
+}
+.rendered ol {
+  list-style: decimal;
+}
+.rendered blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 1em;
+}
+.rendered code {
+  color: var(--accent);
+  white-space: pre-wrap;
+}
+.keeper[data-sleep="true"] .blink {
+  animation: none;
+  transform: scaleY(0.12);
+}
+.keeper[data-sleep="true"]::after {
+  content: "z Z";
+  position: absolute;
+  top: 12%;
+  right: 17%;
+  color: var(--accent);
+  font-size: clamp(14px, 2vw, 26px);
+  font-weight: 800;
+  transform: rotate(-20deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .keeper[data-party="true"] .tilt {
+    animation: twirl 1s ease-in-out;
+  }
+  @keyframes twirl {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+@media (max-width: 420px) {
+  .writingTools {
+    padding: 4px;
+  }
+  .writingTools button {
+    padding: 7px 5px;
+  }
+  .generatorRow {
+    padding: 7px;
+    gap: 4px;
+  }
+  .generatorRow label,
+  .generatorRow button {
+    font-size: 12px;
   }
 }
