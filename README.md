@@ -23,8 +23,14 @@
 - Keep request bodies out of logs. API responses disable caching. Vite permits inline development scripts for React refresh. Preview uses the stricter policy in headers.ts.
 - Unsaved edits trigger a browser warning where supported. No draft is stored on disk by the app.
 
-## Later
+## Vercel preparation
 
-For a separate Neon database set DATABASE_URL in a private .env file and restart the API. Never use a VITE_ prefix for secrets. Local records do not migrate automatically. Leave this unset for offline development.
+1. Run `npm.cmd test` and `npm.cmd run build`. The tests simulate two production instances using in-memory PostgreSQL. They never use your Neon connection.
+2. After approving publication, use the repository root, Vite preset, Node 24 and Singapore (sin1). Review the settings before the first deploy. Connecting Git can enable automatic deployments on future pushes.
+3. In Vercel's Production environment only, add DATABASE_URL from your private Neon .env and two distinct random secrets called CRON_SECRET and RATE_LIMIT_SECRET. For each secret, use a password manager to generate 64 random hexadecimal characters. Never prefix these with VITE_ or commit them. Preview APIs without secrets intentionally return 503. Use a separate database for previews.
+4. The function in api/[id].ts handles /api/<name>. The frontend rewrite covers single-segment note names. On first API initialization Drizzle creates any missing notes table, expiration index and request_limits table. Local records do not migrate.
+5. Production uses Neon for atomic shared counters based on keyed hashes of the client address. The proxy setting assumes a direct Vercel deployment. Avoid additional proxies without reviewing it. Counter updates consume database resources including on rejected requests. Monitor Neon and Vercel usage.
+6. The production cron requests /api/cron.cleanup daily at 18:00 UTC (02:00 the next day in the Philippines, within that hour on Hobby). It removes expired rows and stale counters. SQL blocks expired notes immediately even if cleanup is delayed. Check cron logs for failures.
+7. After deployment, verify a direct note link and refresh, encrypted create and unlock, one-time reading, and the scheduled job. Check production headers. Never log note bodies, tokens, or environment values.
 
-Before public use review security, configure trusted proxy handling and shared rate limits, configure HTTPS, production response headers, scheduled cleanup and Vercel routing for Express and the React frontend, and test Neon. This local prototype has not been independently audited. File sharing is deferred.
+Until then, keep running locally. No paid add-ons are required by this configuration. This project has not had an independent security audit.

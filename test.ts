@@ -1,10 +1,11 @@
+import { localDb } from "./local-db.ts";
 import assert from "node:assert/strict";
 import { derive, random, seal, unseal } from "./crypto.ts";
 import { createApp } from "./app.ts";
 import { sql } from "drizzle-orm";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
-const { app, db, purge, stop } = await createApp(undefined, "memory://");
+const { app, db, purge, stop } = await createApp(localDb("memory://"));
 const server = app.listen(0, "127.0.0.1");
 await once(server, "listening");
 try {

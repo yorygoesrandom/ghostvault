@@ -1,14 +1,18 @@
 import { rateLimit } from "express-rate-limit";
 import { headers } from "./headers.ts";
 import express from "express";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual, createHmac } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { drizzle as local } from "drizzle-orm/pglite";
-import { drizzle as neon } from "drizzle-orm/neon-http";
-import { PGlite } from "@electric-sql/pglite";
+import type { SQL } from "drizzle-orm";
+type Database = {
+  execute(query: SQL): PromiseLike<{ rows: Record<string, unknown>[] }>;
+};
+type Production = { cronSecret: string; rateSecret: string };
 
-export async function createApp(url?: string, storage = ".local") {
-  const db = url ? neon(url) : local(new PGlite(storage));
+export async function createApp<T extends Database>(
+  db: T,
+  production?: Production,
+) {
   await db.execute(sql`create table if not exists notes(
  id text primary key, salt text not null, proof text not null,
  iv text not null, body text not null, expires bigint, burn boolean not null,
@@ -22,7 +26,7 @@ export async function createApp(url?: string, storage = ".local") {
   let due = Infinity;
   let stopped = false;
   function schedule(time: number) {
-    if (stopped || time >= due) return;
+    if (production || stopped || time >= due) return;
     clearTimeout(timer);
     due = time;
     timer = setTimeout(
@@ -40,24 +44,54 @@ export async function createApp(url?: string, storage = ".local") {
     await db.execute(
       sql`delete from notes where expires <= extract(epoch from statement_timestamp())*1000`,
     );
+    if (production) {
+      await db.execute(
+        sql`delete from request_limits where until_ms <= extract(epoch from statement_timestamp())*1000`,
+      );
+      return;
+    }
     const { rows } = await db.execute(
       sql`select min(expires) as next from notes`,
     );
     if (rows[0].next != null) schedule(Number(rows[0].next));
   }
-  await purge();
+  if (production) {
+    await db.execute(
+      sql`create table if not exists request_limits(bucket text primary key,hits integer not null,until_ms bigint not null)`,
+    );
+  } else await purge();
   const app = express();
   app.disable("x-powered-by");
   app.use((req, res, next) => {
     res.set(headers).set("Cache-Control", "no-store");
     next();
   });
+  if (production) {
+    // Vercel overwrites X-Forwarded-For. Never enable this on the local listener.
+    app.set("trust proxy", 1);
+    app.get("/api/cron.cleanup", async (req, res) => {
+      const expected = Buffer.from("Bearer " + production.cronSecret);
+      const actual = Buffer.from(req.get("authorization") ?? "");
+      if (
+        req.method !== "GET" ||
+        actual.length !== expected.length ||
+        !timingSafeEqual(actual, expected)
+      )
+        return res.sendStatus(401);
+      await purge();
+      return res.sendStatus(204);
+    });
+  }
   function throttle(
+    scope: string,
     limit: number,
     windowMs: number,
     skipSuccessfulRequests = false,
   ) {
     return rateLimit({
+      store: production
+        ? postgresCounters(db, production.rateSecret, scope, windowMs)
+        : undefined,
       limit,
       windowMs,
       skipSuccessfulRequests,
@@ -66,11 +100,11 @@ export async function createApp(url?: string, storage = ".local") {
       message: { error: "Too many requests." },
     });
   }
-  const attempts = throttle(8, 15 * 60000, true);
-  const creates = throttle(10, 10 * 60000);
+  const attempts = throttle("unlock", 8, 15 * 60000, true);
+  const creates = throttle("create", 10, 10 * 60000);
   app.use(
     "/api",
-    throttle(100, 60000),
+    throttle("all", 100, 60000),
     express.json({ limit: "128kb", inflate: false }),
   );
   app.all(
@@ -174,16 +208,14 @@ export async function createApp(url?: string, storage = ".local") {
   app.use((req, res) => res.status(404).json({ error: "Unknown endpoint." }));
   app.use(((err, req, res, next) => {
     const status = [400, 413, 415].includes(err.status) ? err.status : 500;
-    res
-      .status(status)
-      .json({
-        error:
-          status === 413
-            ? "Request too large."
-            : status === 500
-              ? "Service unavailable. Try again later."
-              : "Invalid request.",
-      });
+    res.status(status).json({
+      error:
+        status === 413
+          ? "Request too large."
+          : status === 500
+            ? "Service unavailable. Try again later."
+            : "Invalid request.",
+    });
   }) as express.ErrorRequestHandler);
   return {
     app,
@@ -192,6 +224,46 @@ export async function createApp(url?: string, storage = ".local") {
     stop: () => {
       stopped = true;
       clearTimeout(timer);
+    },
+  };
+}
+
+// One atomic upsert serializes increments from concurrent function instances.
+function postgresCounters(
+  db: Database,
+  secret: string,
+  scope: string,
+  windowMs: number,
+) {
+  const bucket = (key: string) =>
+    createHmac("sha256", secret)
+      .update(scope + ":" + key)
+      .digest("hex");
+  const now = sql`floor(extract(epoch from statement_timestamp())*1000)::bigint`;
+  return {
+    prefix: scope + ":",
+    async increment(key: string) {
+      const { rows } = await db.execute(sql`
+      insert into request_limits as r(bucket,hits,until_ms)
+      values(${bucket(key)},1,${now}+${windowMs}::bigint)
+      on conflict(bucket) do update set
+        hits=case when r.until_ms<=${now} then 1 else r.hits+1 end,
+        until_ms=case when r.until_ms<=${now} then excluded.until_ms else r.until_ms end
+      returning hits,until_ms`);
+      return {
+        totalHits: Number(rows[0].hits),
+        resetTime: new Date(Number(rows[0].until_ms)),
+      };
+    },
+    async decrement(key: string) {
+      await db.execute(
+        sql`update request_limits set hits=greatest(hits-1,0) where bucket=${bucket(key)}`,
+      );
+    },
+    async resetKey(key: string) {
+      await db.execute(
+        sql`delete from request_limits where bucket=${bucket(key)}`,
+      );
     },
   };
 }

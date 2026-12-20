@@ -1,6 +1,12 @@
+import { localDb } from "./local-db.ts";
+import { drizzle } from "drizzle-orm/neon-http";
 import { createApp } from "./app.ts";
 try {
-  const { app } = await createApp(process.env.DATABASE_URL);
+  const { app } = await createApp(
+    process.env.DATABASE_URL
+      ? drizzle(process.env.DATABASE_URL)
+      : localDb(".local"),
+  );
   app.listen(3100, "127.0.0.1", (error) => {
     if (error) {
       console.error("Cannot start API. Check port 3100.");

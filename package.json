@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test.ts",
+    "test": "node test.ts && node production.test.ts",
     "dev": "vite",
     "api": "node --env-file-if-exists=.env server.ts",
     "build": "tsc && vite build"
