@@ -727,7 +727,7 @@ function App() {
             Client-side encryption
           </span>
           <small className="credit">
-            Crafted by <strong>Yory</strong>
+            Developed by <strong>Yory</strong>
           </small>
           <button onClick={() => help.current?.showModal()}>
             Privacy & FAQ
